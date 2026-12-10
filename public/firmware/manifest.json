@@ -2,6 +2,12 @@
   "main": [
     {
       "label": "Factory firmware",
+      "version": "10.12.26",
+      "commit": "a21a627",
+      "file": "main/e-puck2_main-processor_10.12.26_a21a627.elf"
+    },
+    {
+      "label": "Factory firmware",
       "version": "05.02.26",
       "commit": "3f17433",
       "file": "main/e-puck2_main-processor_05.02.26_3f17433.elf"
@@ -11,8 +17,31 @@
     {
       "label": "Factory firmware",
       "hardware": "2.2",
+      "version": "10.12.26",
+      "commit": "529fd25",
+      "images": [
+        { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.2/bootloader.bin" },
+        { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.2/partition-table.bin" },
+        { "name": "Application", "offset": "0x10000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.2/ESP32_E-Puck_2.bin" }
+      ]
+    },
+    {
+      "label": "Factory firmware",
+      "hardware": "2.0-2.1",
+      "version": "10.12.26",
+      "commit": "529fd25",
+      "images": [
+        { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.1/bootloader.bin" },
+        { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.1/partition-table.bin" },
+        { "name": "Application", "offset": "0x10000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.1/ESP32_E-Puck_2.bin" }
+      ]
+    },
+    {
+      "label": "Factory firmware",
+      "hardware": "2.2",
       "version": "06.02.26",
       "commit": "baa628d",
+      "notes": "Previous version, with Bluetooth classic communication.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.2/bootloader.bin" },
         { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.2/partition-table.bin" },
@@ -24,6 +53,7 @@
       "hardware": "2.0-2.1",
       "version": "06.02.26",
       "commit": "baa628d",
+      "notes": "Previous version, with Bluetooth classic communication.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.1/bootloader.bin" },
         { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.1/partition-table.bin" },
