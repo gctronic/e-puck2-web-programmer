@@ -44,6 +44,13 @@
     <main>
       <!-- ============================================================ STM32F407 -->
       <section class="panel" role="tabpanel" id="tab-f407" aria-labelledby="tabbtn-f407">
+        <div class="about">
+          <p><strong>What it does:</strong> runs the robot: sensors, motors, camera, microphones and the demos chosen
+            with the selector. Your own programs run here.</p>
+          <p><strong>When to update:</strong> to run your own firmware or to go back to the factory firmware. This is
+            the processor you will program most often.
+            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Main_microcontroller" target="_blank" rel="noopener">More on the wiki</a></p>
+        </div>
         <div class="col col-config">
           <ol class="steps">
             <li>Connect the robot to the computer with the USB cable and <strong>switch it on</strong>.</li>
@@ -94,9 +101,6 @@
             <p>The STM32F413 on the robot runs a Black Magic Probe based GDB server. This page talks the GDB remote
               protocol directly with it.</p>
           </details>
-          <p class="source">Reference:
-            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update" target="_blank" rel="noopener">e-puck2 wiki · main processor firmware update</a>
-          </p>
         </div>
         <div class="col col-output">
           <div class="progress" data-state="idle">
@@ -116,6 +120,14 @@
 
       <!-- ============================================================ ESP32 -->
       <section class="panel" role="tabpanel" id="tab-esp32" aria-labelledby="tabbtn-esp32" hidden>
+        <div class="about">
+          <p><strong>What it does:</strong> handles wireless communication, the RGB LEDs and the user button. What it
+            offers (Bluetooth, BLE, Wi-Fi, MicroPython) depends on its firmware: each official firmware below lists its
+            features.</p>
+          <p><strong>When to update:</strong> to get a newer radio firmware, a firmware with other features, or to go
+            back to the factory firmware.
+            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Radio_module" target="_blank" rel="noopener">More on the wiki</a></p>
+        </div>
         <div class="col col-config">
           <ol class="steps">
             <li>Connect the robot to the computer with the USB cable and <strong>switch it on</strong>.</li>
@@ -259,9 +271,19 @@
 
           <button class="btn btn-primary btn-program" disabled>Program ESP32</button>
 
-          <details class="help">
+          <details class="help" id="esp-fails">
             <summary>If programming fails</summary>
             <ul>
+              <li id="esp-mode-help">If the ESP32 never answers, the programmer may be set to another mode: its second
+                port is then not connected to the ESP32. The programmer keeps its mode even when switched off, e.g. after
+                using Aseba over USB, and <strong>after a programmer firmware update</strong> the mode must be switched
+                once.
+                <span class="mode-switch">
+                  <button class="btn btn-secondary btn-esp-mode">Switch the programmer to ESP32 mode</button>
+                  <span>then select the <strong>GDB Server</strong> port, the first of the two e-puck2 ports (lower
+                    number, e.g. <code>ttyACM0</code> / <code>COM3</code>).</span>
+                </span>
+                When it reports “ESP32 mode”, click <strong>Program ESP32</strong> again.</li>
               <li>Now and then a block is corrupted on the way to the ESP32 (<em>“… failed with status 1,5”</em>):
                 the page writes that part again automatically, and the log says so. If programming still stops,
                 increase <strong>Pause between blocks</strong> (e.g. 20–50 ms) and try again.</li>
@@ -288,9 +310,6 @@
               serial bridge is written again (after reconnecting to the ESP32 if needed), so a single bad block does
               not make the whole programming fail. A short pause after each 1 KB block makes errors rarer.</p>
           </details>
-          <p class="source">Reference:
-            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update_2" target="_blank" rel="noopener">e-puck2 wiki · radio module firmware update</a>
-          </p>
         </div>
         <div class="col col-output">
           <div class="progress" data-state="idle">
@@ -310,6 +329,16 @@
 
       <!-- ============================================================ STM32F413 -->
       <section class="panel" role="tabpanel" id="tab-f413" aria-labelledby="tabbtn-f413" hidden>
+        <div class="about about-warn" role="note">
+          <p><strong>What it does:</strong> gives the robot its USB connection: the two serial ports used to program the
+            other two processors (GDB server and serial bridge to the ESP32). It also handles the power button, power
+            management and battery measurement.</p>
+          <p><strong class="warn-text">Update it only if you really need to.</strong> The programmer almost never needs
+            an update, and updating it is not recommended unless GCtronic asks you to. If programming is interrupted or
+            the firmware is wrong, the robot cannot be used or programmed from the computer until you reflash the
+            programmer in DFU mode. If in doubt, contact GCtronic first.
+            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Programmer" target="_blank" rel="noopener">More on the wiki</a></p>
+        </div>
         <div class="col col-config">
           <ol class="steps">
             <li>Put the programmer in <strong>DFU mode</strong> following the guide below. It appears as
@@ -383,6 +412,13 @@
 
           <button class="btn btn-primary btn-program" disabled>Program the programmer</button>
 
+          <div class="callout callout-warn after-update" role="status" hidden>
+            <p><strong>Next: switch the programmer to ESP32 mode.</strong> A programmer update can change how the
+              mode of the robot's second USB port is read, and the ESP32 then cannot be programmed. Do it once now,
+              with the robot connected normally (unplug and plug it back if it is still in DFU mode).</p>
+            <button class="btn btn-secondary btn-goto-esp-mode">Go to “Switch the programmer to ESP32 mode”</button>
+          </div>
+
           <details class="help">
             <summary>Driver setup (first time only)</summary>
             <p><strong>Windows:</strong> WebUSB needs the <em>WinUSB</em> driver for the DFU bootloader. With the
@@ -395,9 +431,6 @@
             <pre class="code">SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0666"</pre>
             <p>then run <code>sudo udevadm control --reload-rules</code> and reconnect the device.</p>
           </details>
-          <p class="source">Reference:
-            <a href="https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update_3" target="_blank" rel="noopener">e-puck2 wiki · programmer firmware update</a>
-          </p>
         </div>
         <div class="col col-output">
           <div class="progress" data-state="idle">
@@ -433,6 +466,19 @@
           <em>Attempt to remove the driver for this device</em>, then unplug and plug the robot again.</p>
       </details>
     </main>
+
+    <dialog class="dialog" id="esp-mode-dialog" aria-labelledby="esp-mode-dialog-title">
+      <form method="dialog">
+        <h2 id="esp-mode-dialog-title">Programmer updated</h2>
+        <p>Switch the programmer to ESP32 mode (ESP32 tab), otherwise the ESP32 may not answer.</p>
+        <p class="dialog-hint">Do it with the robot connected normally: if it is still in DFU mode, unplug and plug
+          it back first.</p>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" value="later">Later</button>
+          <button class="btn btn-primary" value="ok" autofocus>OK</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

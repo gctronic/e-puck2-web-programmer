@@ -1,6 +1,6 @@
 // Shared UI for the "Official firmware / Your own file" choice of every tab.
 
-import { firmwareUrl, versionText } from "./catalog";
+import { firmwareUrl, RADIO_FEATURES, versionText, type RadioFeatures } from "./catalog";
 import { $, escapeHtml } from "./ui";
 
 export type Source = "official" | "local";
@@ -35,7 +35,11 @@ export function forceLocal(root: HTMLElement, prefix: string) {
 }
 
 /** Version, commit and download links of an official firmware entry. */
-export function renderMeta(el: HTMLElement, entry: { version: string; commit?: string; notes?: string } | null, files: string[]) {
+export function renderMeta(
+  el: HTMLElement,
+  entry: { version: string; commit?: string; notes?: string; features?: RadioFeatures } | null,
+  files: string[],
+) {
   if (!entry) {
     el.innerHTML = "";
     return;
@@ -48,8 +52,20 @@ export function renderMeta(el: HTMLElement, entry: { version: string; commit?: s
     .join(", ");
   el.innerHTML =
     `<div><span class="fw-version">${escapeHtml(versionText(entry))}</span></div>` +
+    (entry.features ? featureBadges(entry.features) : "") +
     (entry.notes ? `<div class="fw-notes">${escapeHtml(entry.notes)}</div>` : "") +
     `<div class="fw-files">Files: ${links}</div>`;
+}
+
+/** "Bluetooth Classic ✓ · BLE ✗ …" badges; features not listed in the manifest are left out. */
+function featureBadges(f: RadioFeatures): string {
+  const badges = RADIO_FEATURES.filter(([key]) => f[key] !== undefined).map(([key, label]) => {
+    const yes = f[key] === true;
+    return `<li class="feature ${yes ? "feature-yes" : "feature-no"}" title="${yes ? "Included" : "Not included"}">` +
+      `<span aria-hidden="true">${yes ? "✓" : "✗"}</span> ${escapeHtml(label)}` +
+      `<span class="visually-hidden">${yes ? ": included" : ": not included"}</span></li>`;
+  });
+  return badges.length ? `<ul class="features" aria-label="Features">${badges.join("")}</ul>` : "";
 }
 
 export function showListError(el: HTMLElement, msg: string) {

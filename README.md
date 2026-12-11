@@ -76,7 +76,7 @@ Entry fields:
 | List | Fields |
 |---|---|
 | `main` | `label`, `version`, `commit` (optional), `file` (`.elf`, or `.bin` + `address`, or `.hex`), `notes` (optional) |
-| `radio` | `label`, `hardware` (`"2.2"` or `"2.0-2.1"`), `version`, `commit`, `images`: list of `{ name, offset, file }` |
+| `radio` | `label`, `hardware` (`"2.2"` or `"2.0-2.1"`), `version`, `commit`, `images`: list of `{ name, offset, file }`, `features` (optional), `notes` (optional) |
 | `programmer` | `label`, `chip` (`"f413"` or `"l452"`), `version`, `commit`, `file` (`.bin` + `address`, `.hex`, `.dfu` or `.elf`) |
 
 Example of a new main processor release:
@@ -88,6 +88,18 @@ Example of a new main processor release:
   { "label": "Factory firmware", "version": "05.02.26", "commit": "3f17433",
     "file": "main/e-puck2_main-processor_05.02.26_3f17433.elf" }
 ]
+```
+
+`notes` is shown as a short description under the firmware choice. For the radio module, `features`
+tells what the firmware offers and is shown as badges (✓ included, ✗ not included; a feature left out of
+the object is not shown). Keys: `bluetooth` (Bluetooth Classic), `ble`, `wifi`, `micropython`, each `true`
+or `false`. For example, a dedicated BLE firmware:
+
+```json
+{ "label": "BLE firmware", "hardware": "2.2", "version": "01.06.26", "commit": "abc1234",
+  "features": { "bluetooth": false, "ble": true, "wifi": false, "micropython": false },
+  "notes": "Short description of what the firmware does.",
+  "images": [ … ] }
 ```
 
 Safety checks in the page: for the radio module the robot version (2.0/2.1 or 2.2) must be chosen
@@ -159,6 +171,15 @@ publish their code.
   If the driver is still in use, list it with `pnputil /enum-drivers` and remove it with
   `pnputil /delete-driver oemNN.inf /uninstall /force`.
 
+### Programmer mode (second USB port)
+
+The programmer connects its second port ("Serial Monitor") to one of three functions, set with
+`monitor select_mode 1|2|3` on the GDB Server port and kept across power cycles: 1 = serial monitor of the
+main processor, 2 = ESP32, 3 = ASEBA CAN-USB translator. Only mode 2 reaches the ESP32: in the other modes it
+never answers (nothing at all is received, not even the boot log). The ESP32 tab has a “Switch the programmer
+to ESP32 mode” button (under “If programming fails”) that reads `get_mode` and sends `select_mode 2` if
+needed (`selectEspMode` in `src/esp32.ts`). Found on an e-puck 2.0 left in mode 3.
+
 ### ESP32 reset through the programmer
 
 The programmer firmware drives the ESP32 from the control lines of the Serial Monitor port: EN = not RTS,
@@ -167,5 +188,13 @@ therefore uses its own reset sequences (`EpuckClassicReset`, `EpuckHardReset` in
 one line at a time, like esptool.py: (DTR,RTS) = (0,1) → (1,1) → (1,0) → (0,0). The esptool-js default sets
 both lines in one call, which on Windows (usbser.sys sends an RTS change only with the next DTR change) restarts
 the ESP32 in normal mode: “Failed to connect with the device”.
+
+This is the logic of the 2026 programmer firmware (F413 9b19d56). The older releases (F413 28.05.20,
+L452 13.01.23) use EN = not RTS or DTR, GPIO0 = RTS or not DTR; the same sequences work with both.
+With the 2026 firmware, opening the serial port resets the ESP32 (the OS raises RTS on open), so the page
+never reopens the port in the middle of the programming: the bridge runs at the rate of the programmer mode
+(115200 or 230400) whatever the host asks, so only the ESP32 rate is set, with the ROM's change-baud
+command, and the port stays open (`setBridgeBaud`). esptool-js `changeBaud()` reopens the port and is not
+used.
 - Linux: user in the `dialout` group for the serial ports; udev rule for 0483:df11, e.g.
   `SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0666"`.

@@ -23,6 +23,12 @@ export function initF413() {
   const leave = $<HTMLInputElement>("#f413-leave", root);
   const btn = $<HTMLButtonElement>(".btn-program", root);
   const clearBtn = $<HTMLButtonElement>(".btn-clear", root);
+  const afterUpdate = $(".after-update", root);
+  $<HTMLButtonElement>(".btn-goto-esp-mode", root).addEventListener("click", gotoEspModeSwitch);
+  const modeDialog = $<HTMLDialogElement>("#esp-mode-dialog");
+  modeDialog.addEventListener("close", () => {
+    if (modeDialog.returnValue === "ok") gotoEspModeSwitch();
+  });
 
   const fwSelect = $<HTMLSelectElement>("#f413-fw", root);
   const fwMeta = $(".fw-meta", root);
@@ -101,6 +107,7 @@ export function initF413() {
     runExclusive([btn], async () => {
       log.clear();
       progress.reset();
+      afterUpdate.hidden = true;
       try {
         let img = image;
         let expected: Chip | null = null;
@@ -114,6 +121,12 @@ export function initF413() {
         }
         if (!img) return;
         await program(img, log, progress, verify.checked, leave.checked, expected, chip());
+        // The firmwares do not number the saved modes the same way (e.g. "ESP32" saved by the 2020/2023 releases
+        // reads as "F407 passthrough" in the 2025 one), so the user switches to ESP32 mode once after an update.
+        log.warn("Next: switch the programmer to ESP32 mode (ESP32 tab), otherwise the ESP32 may not answer.");
+        afterUpdate.hidden = false;
+        modeDialog.returnValue = "";
+        modeDialog.showModal();
       } catch (e) {
         progress.fail("Failed");
         const msg = errorMessage(e);
@@ -127,6 +140,18 @@ export function initF413() {
       }
     }),
   );
+}
+
+/** Opens the ESP32 tab on the "Switch the programmer to ESP32 mode" button. */
+function gotoEspModeSwitch() {
+  $<HTMLButtonElement>("#tabbtn-esp32").click();
+  ($("#esp-fails") as HTMLDetailsElement).open = true;
+  const item = $("#esp-mode-help");
+  item.scrollIntoView({ behavior: "smooth", block: "center" });
+  $<HTMLButtonElement>(".btn-esp-mode").focus({ preventScroll: true });
+  item.classList.remove("flash");
+  void item.offsetWidth; // restart the highlight animation
+  item.classList.add("flash");
 }
 
 async function program(

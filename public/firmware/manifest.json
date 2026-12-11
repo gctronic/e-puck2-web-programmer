@@ -19,6 +19,8 @@
       "hardware": "2.2",
       "version": "10.12.26",
       "commit": "529fd25",
+      "features": { "bluetooth": false, "ble": true, "wifi": true, "micropython": true },
+      "notes": "BLE and Wi-Fi; the selector chooses the radio. No Bluetooth classic.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.2/bootloader.bin" },
         { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.2/partition-table.bin" },
@@ -30,6 +32,8 @@
       "hardware": "2.0-2.1",
       "version": "10.12.26",
       "commit": "529fd25",
+      "features": { "bluetooth": false, "ble": true, "wifi": true, "micropython": true },
+      "notes": "BLE and Wi-Fi; the selector chooses the radio. No Bluetooth classic.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.1/bootloader.bin" },
         { "name": "Partition table", "offset": "0x8000", "file": "radio/esp32-firmware_10.12.26_529fd25_2.1/partition-table.bin" },
@@ -41,6 +45,7 @@
       "hardware": "2.2",
       "version": "06.02.26",
       "commit": "baa628d",
+      "features": { "bluetooth": true, "ble": false, "wifi": false, "micropython": true },
       "notes": "Previous version, with Bluetooth classic communication.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.2/bootloader.bin" },
@@ -53,6 +58,7 @@
       "hardware": "2.0-2.1",
       "version": "06.02.26",
       "commit": "baa628d",
+      "features": { "bluetooth": true, "ble": false, "wifi": false, "micropython": true },
       "notes": "Previous version, with Bluetooth classic communication.",
       "images": [
         { "name": "Bootloader", "offset": "0x1000", "file": "radio/esp32-firmware_06.02.26_baa628d_2.1/bootloader.bin" },

@@ -21,8 +21,25 @@ export interface RadioFirmware {
   version: string;
   commit?: string;
   images: { name: string; offset: string; file: string }[];
+  /** What the firmware offers, shown as badges under the firmware choice. */
+  features?: RadioFeatures;
   notes?: string;
 }
+
+export interface RadioFeatures {
+  bluetooth?: boolean;
+  ble?: boolean;
+  wifi?: boolean;
+  micropython?: boolean;
+}
+
+/** Badge labels of RadioFeatures, in display order. */
+export const RADIO_FEATURES: [keyof RadioFeatures, string][] = [
+  ["bluetooth", "Bluetooth Classic"],
+  ["ble", "BLE"],
+  ["wifi", "Wi-Fi"],
+  ["micropython", "MicroPython"],
+];
 
 export interface ProgrammerFirmware {
   label: string;

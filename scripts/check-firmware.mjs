@@ -77,6 +77,17 @@ manifest.radio.forEach((e, i) => {
   checkCommon(where, e);
   if (!["2.0-2.1", "2.2"].includes(e.hardware)) fail(where, `"hardware" must be "2.0-2.1" or "2.2"`);
   hardwareSeen.add(e.hardware);
+  if (e.features !== undefined) {
+    const keys = ["bluetooth", "ble", "wifi", "micropython"];
+    if (typeof e.features !== "object" || e.features === null || Array.isArray(e.features)) {
+      fail(where, `"features" must be an object like { "bluetooth": true, "ble": false }`);
+    } else {
+      for (const [k, v] of Object.entries(e.features)) {
+        if (!keys.includes(k)) fail(where, `unknown feature "${k}" (use ${keys.join(", ")})`);
+        else if (typeof v !== "boolean") fail(where, `feature "${k}" must be true or false`);
+      }
+    }
+  }
   if (!Array.isArray(e.images) || e.images.length === 0) {
     fail(where, `"images" must list the .bin files with their offsets`);
     return;
@@ -88,7 +99,8 @@ manifest.radio.forEach((e, i) => {
     if (data && img.offset === "0x1000" && data[0] !== 0xe9) fail(w, "bootloader at 0x1000 must be an ESP32 image (first byte 0xE9)");
     if (data && img.offset === "0x10000" && data[0] !== 0xe9) fail(w, "application at 0x10000 must be an ESP32 image (first byte 0xE9)");
   });
-  lines.push(`radio ${e.hardware.padEnd(7)} ${e.version.padEnd(10)} ${e.images.length} images`);
+  const feats = e.features ? Object.keys(e.features).filter((k) => e.features[k] === true).join(", ") : "";
+  lines.push(`radio ${e.hardware.padEnd(7)} ${e.version.padEnd(10)} ${e.images.length} images${feats ? `  [${feats}]` : ""}`);
 });
 for (const hw of ["2.0-2.1", "2.2"]) {
   if (!hardwareSeen.has(hw)) fail("radio", `no firmware for hardware "${hw}"`);

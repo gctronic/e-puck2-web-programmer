@@ -597,6 +597,23 @@ input.invalid {
   cursor: not-allowed;
 }
 
+.btn-secondary {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  padding: 7px 14px;
+  font-size: 0.88rem;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .btn-link {
   appearance: none;
   border: 0;
@@ -1052,14 +1069,6 @@ pre.code {
   cursor: not-allowed;
 }
 
-/* ------------------------------------------------------------ wiki reference */
-
-.source {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
 /* ------------------------------------------------------------ official firmware */
 
 .src-official,
@@ -1135,4 +1144,166 @@ select:disabled {
   background: color-mix(in srgb, var(--warn) 18%, transparent);
   color: var(--warn);
   vertical-align: 1px;
+}
+
+/* ------------------------------------------------------------ processor description (top of each tab) */
+
+.about {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.about p {
+  margin: 0;
+}
+
+.about p + p {
+  margin-top: 4px;
+}
+
+.about strong {
+  color: var(--text);
+}
+
+.about-warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+}
+
+.about .warn-text {
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------------ ESP32 firmware features */
+
+.features {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feature {
+  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: 1px 9px;
+  border: 1px solid var(--border);
+}
+
+.feature-yes {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.feature-no {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ programmer mode switch */
+
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0;
+}
+
+.mode-switch .btn {
+  flex: none;
+}
+
+.after-update p {
+  margin: 0 0 8px;
+}
+
+#esp-mode-help.flash {
+  animation: flash-bg 2.4s ease-out;
+  border-radius: 6px;
+}
+
+@keyframes flash-bg {
+  0%,
+  40% {
+    background: color-mix(in srgb, var(--warn) 18%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.callout {
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+
+.callout-warn {
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+}
+
+.callout-warn strong {
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------------ dialog */
+
+.dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 18px 20px;
+  width: min(440px, calc(100vw - 32px));
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.dialog p {
+  margin: 0 0 8px;
+}
+
+.dialog .dialog-hint {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dialog-actions .btn {
+  padding: 8px 18px;
 }

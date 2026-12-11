@@ -20,6 +20,7 @@ import { formatSize, hex32 } from "./firmware";
 import { bindSourceSwitch, forceLocal, renderMeta, showListError } from "./sourceUi";
 import { md5 } from "./md5";
 import { PART_SIZE, splitImages, writeParts } from "./espWriter";
+import { GdbClient, TimeoutError } from "./gdb";
 // Other tools compared on the robot (see README, "ESP32 flashing tools: test results"); to compare
 // them again, uncomment these imports, the dispatch in flash() and the #esp-tool select in index.html.
 // import { flashWithEspWebFlasher } from "./espWebFlasher";
@@ -268,8 +269,21 @@ export function initEsp32() {
   clearBtn.addEventListener("click", () => log.clear());
   renderRows();
 
+  const modeBtn = $<HTMLButtonElement>(".btn-esp-mode", root);
+  modeBtn.addEventListener("click", () =>
+    runExclusive([modeBtn, btn, addBtn], async () => {
+      log.clear();
+      progress.reset();
+      try {
+        await selectEspMode(log);
+      } catch (e) {
+        log.error("✖ " + errorMessage(e));
+      }
+    }),
+  );
+
   btn.addEventListener("click", () =>
-    runExclusive([btn, addBtn], async () => {
+    runExclusive([modeBtn, btn, addBtn], async () => {
       log.clear();
       progress.reset();
       try {
@@ -376,6 +390,61 @@ class EpuckHardReset extends HardReset {
   }
 }
 
+/*
+ * The programmer connects its second USB port ("Serial Monitor") to one of three functions, chosen with
+ * "monitor select_mode" on the GDB Server port and kept across power cycles:
+ *   1 = serial monitor of the main processor, 2 = ESP32 (programming and serial monitor),
+ *   3 = ASEBA CAN-USB translator.
+ * Only in mode 2 does the ESP32 receive what this page sends; in the other modes it never answers.
+ * Programmer firmwares from 2025 (branch e-puck-2.0_E_V2.2) add mode 0 = ESP32 with the bridge at 115200
+ * baud; 1-3 keep the same meaning (2 = ESP32 at 230400), so select_mode 2 is right for every version.
+ */
+const PROGRAMMER_MODES: Record<string, string> = {
+  "0": "ESP32 with the bridge at 115200 baud",
+  "1": "serial monitor of the main processor",
+  "2": "ESP32",
+  "3": "ASEBA CAN-USB translator",
+};
+
+/** Switch the programmer's second port to the ESP32 (mode 2), through the GDB Server port. */
+async function selectEspMode(log: Logger) {
+  if (!("serial" in navigator)) throw new Error("Web Serial is not available in this browser");
+  log.info("Select the “GDB Server” port of the e-puck2 programmer (the first of the two ports)…");
+  const port = await navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] });
+  const gdb = new GdbClient(port);
+  await gdb.open();
+  try {
+    let reply: string;
+    try {
+      reply = await gdb.monitor("get_mode", 3000);
+    } catch (e) {
+      if (e instanceof TimeoutError) {
+        throw new Error("No answer from the GDB server. Select the GDB Server port (the first of the two e-puck2 ports).");
+      }
+      if (/not supported/i.test(errorMessage(e))) {
+        log.info("This programmer firmware has no modes: its second port is always connected to the ESP32.");
+        return;
+      }
+      throw e;
+    }
+    const mode = /mode\s*(\d)/i.exec(reply)?.[1];
+    if (mode === "2") {
+      log.ok("✔ The programmer is already in ESP32 mode (mode 2): click Program ESP32.");
+      return;
+    }
+    log.info(`The programmer is in mode ${mode ?? "?"} (${PROGRAMMER_MODES[mode ?? ""] ?? reply.trim()}).`);
+    const res = await gdb.monitor("select_mode 2", 3000);
+    if (!/mode 2/i.test(res)) throw new Error(`Unexpected answer: ${res.trim()}`);
+    log.ok("✔ Switched to ESP32 mode (mode 2): click Program ESP32.");
+    log.dim(
+      "The programmer keeps this mode when switched off. To use Aseba over USB again, it must be set back to " +
+        "mode 3 (monitor select_mode 3 from GDB).",
+    );
+  } finally {
+    await gdb.close();
+  }
+}
+
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /**
@@ -399,6 +468,47 @@ async function runLegacyStub(loader: ESPLoader) {
   if (greeting !== "OHAI") throw new Error(`unexpected answer "${greeting}"`);
   loader.IS_STUB = true;
   loader.FLASH_WRITE_SIZE = 0x4000;
+}
+
+const UART0_CLKDIV = 0x3ff40014;
+const ESP_CHANGE_BAUDRATE = 0x0f;
+
+/**
+ * Sets the ESP32 UART to the exact rate of the programmer's bridge.
+ *
+ * The bridge between the USB port and the ESP32 runs at a rate fixed by the programmer mode and ignores
+ * the rate requested by the host, so only the ESP32 side is changed: ESPLoader.changeBaud() would also
+ * close and reopen the serial port, and opening the port raises RTS, which resets the ESP32 with the
+ * 2026 programmer firmware (EN follows RTS). The ROM auto-detected rate is a few % off (e.g. ≈223 kbaud
+ * for 230400): setting the exact value makes the link more reliable.
+ */
+async function setBridgeBaud(loader: ESPLoader, transport: Transport, log: Logger, baud: number, lineBaud: number) {
+  if (!lineBaud) {
+    log.dim("Line speed unknown: the ESP32 keeps the rate detected by its ROM");
+    return;
+  }
+  if (Math.abs(lineBaud - baud) / baud > 0.1) {
+    log.dim(
+      `The programmer's bridge runs at ≈${lineBaud} baud: the ESP32 keeps that rate (${baud} baud cannot be used ` +
+        "through the bridge)",
+    );
+    return;
+  }
+  const pkt = new Uint8Array(8);
+  const dv = new DataView(pkt.buffer);
+  dv.setUint32(0, baud, true);
+  dv.setUint32(4, loader.IS_STUB ? ROM_BAUD : 0, true);
+  await loader.checkCommand("change baud rate", ESP_CHANGE_BAUDRATE, pkt);
+  await sleep(50);
+  await transport.drainInput();
+  try {
+    const div = (await loader.readReg(UART0_CLKDIV)) & 0xfffff;
+    log.dim(`ESP32 UART set to ${baud} baud (UART divider ${div}), serial port kept open`);
+  } catch {
+    // Should not happen (same nominal rate): start again with the rate detected by the ROM.
+    log.warn(`The ESP32 does not answer at exactly ${baud} baud: reconnecting at the rate detected by its ROM…`);
+    await loader.detectChip("default_reset");
+  }
 }
 
 /**
@@ -425,8 +535,9 @@ async function connectLoader(
       if (!/Failed to connect/i.test(errorMessage(e))) throw e;
       if (i >= CONNECT_TRIES) {
         throw new Error(
-          "The ESP32 does not answer. Turn the robot off, unplug the USB cable, turn the robot on, plug the cable " +
-            "back in, then try again (see “If programming fails”).",
+          "The ESP32 does not answer. Click “Switch the programmer to ESP32 mode” (under “If programming fails”), " +
+            "then try again. If it still does not answer, turn the robot off, unplug the USB cable, turn the robot " +
+            "on and plug the cable back in.",
         );
       }
       log.warn(`The ESP32 did not answer: closing and reopening the serial port (try ${i + 1} of ${CONNECT_TRIES})…`);
@@ -441,27 +552,18 @@ async function connectLoader(
   const chip = loader.chip;
   if (!/^ESP32$/.test(chip.CHIP_NAME)) log.warn(`Expected an ESP32, found ${chip.CHIP_NAME}`);
 
+  let lineBaud = 0;
   if (!loader.secureDownloadMode) {
     loader.info("Chip is " + (await chip.getChipDescription(loader)));
     loader.info("Features: " + (await chip.getChipFeatures(loader)));
     loader.info("MAC: " + (await chip.readMac(loader)));
     if (chip.CHIP_NAME === "ESP32") {
-      // Diagnostic: the ROM auto-detects the line speed and stores the UART divider.
-      // ESP32 modules on the e-puck2 use a 40 MHz crystal.
-      const div = (await loader.readReg(0x3ff40014)) & 0xfffff;
+      // The ROM auto-detects the line speed and stores the UART divider (40 MHz crystal on the
+      // e-puck2). This is the rate of the programmer's bridge, set by its mode (115200 or 230400).
+      const div = (await loader.readReg(UART0_CLKDIV)) & 0xfffff;
       if (div > 0) {
-        const lineBaud = Math.round(40e6 / div);
+        lineBaud = Math.round(40e6 / div);
         log.dim(`ROM measured the serial line at ≈${lineBaud} baud (UART divider ${div})`);
-        // The e-puck2 programmer bridge appears to drive the ESP32 UART at its own rate,
-        // regardless of the rate requested by the host.
-        if (Math.abs(lineBaud - ROM_BAUD) / ROM_BAUD > 0.1 && baud !== ROM_BAUD) {
-          if (Math.abs(lineBaud - baud) / baud > 0.1) {
-            log.warn(
-              `The programmer's serial bridge runs at ≈${lineBaud} baud, not at the requested ${ROM_BAUD}. ` +
-                `Switching the ESP32 to ${baud} baud will probably fail: keep 115200 or use a rate close to ${lineBaud}.`,
-            );
-          }
-        }
       }
     }
   }
@@ -486,7 +588,7 @@ async function connectLoader(
     log.info("Using the ROM loader (no stub)");
   }
 
-  if (baud !== ROM_BAUD) await loader.changeBaud();
+  await setBridgeBaud(loader, transport, log, baud, lineBaud);
 
   if (!loader.IS_STUB) {
     // The ROM loader does not enable the SPI flash by itself (esptool.py --no-stub does the same).
