@@ -1307,3 +1307,23 @@ select:disabled {
 .dialog-actions .btn {
   padding: 8px 18px;
 }
+
+/* ------------------------------------------------------------ hint shown while the port chooser is open */
+
+.port-hint {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 10;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+
+.port-hint strong {
+  font-weight: 700;
+}

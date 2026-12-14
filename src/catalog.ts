@@ -33,6 +33,16 @@ export interface RadioFeatures {
   micropython?: boolean;
 }
 
+/** Short radio summary for the firmware list, e.g. "BT classic" or "BLE/WiFi" ("" if not known). */
+export function radioSummary(f?: RadioFeatures): string {
+  if (!f) return "";
+  const parts: string[] = [];
+  if (f.bluetooth) parts.push("BT classic");
+  const le = [f.ble && "BLE", f.wifi && "WiFi"].filter(Boolean).join("/");
+  if (le) parts.push(le);
+  return parts.join(" + ");
+}
+
 /** Badge labels of RadioFeatures, in display order. */
 export const RADIO_FEATURES: [keyof RadioFeatures, string][] = [
   ["bluetooth", "Bluetooth Classic"],

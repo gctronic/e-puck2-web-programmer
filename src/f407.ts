@@ -5,7 +5,7 @@ import { MainFirmware, downloadFirmware, loadManifest, versionText } from "./cat
 import { FirmwareImage, Segment, formatSize, hex32, loadFirmware, totalSize } from "./firmware";
 import { bindSourceSwitch, forceLocal, renderMeta, showListError } from "./sourceUi";
 import { FlashRegion, GdbClient, gdbCrc32 } from "./gdb";
-import { $, Logger, Progress, bindDropZone, errorMessage, escapeHtml, parseAddress, runExclusive } from "./ui";
+import { $, Logger, Progress, bindDropZone, errorMessage, escapeHtml, parseAddress, runExclusive, withPortHint } from "./ui";
 
 const PROGRAMMER_FILTER = { usbVendorId: 0x1d50, usbProductId: 0x6018 };
 // Used when the probe does not provide a memory map.
@@ -172,11 +172,62 @@ export function flashCoverage(s: Segment, regions: FlashRegion[]): "full" | "non
   return "none";
 }
 
+/**
+ * Scans the SWD bus and attaches to the STM32F407.
+ *
+ * If the running firmware put the processor in a low-power mode or reconfigured its debug pins, the scan
+ * finds only a generic "ARM Cortex-M" and the attach fails (E01). The second try connects with the
+ * processor held in reset (Black Magic "connect_srst"), before its firmware starts; the setting is
+ * restored afterwards (it is kept by the programmer until it is switched off).
+ */
+async function scanAndAttach(gdb: GdbClient, log: Logger) {
+  const tryOnce = async () => {
+    log.info("Scanning SWD bus (monitor swdp_scan)…");
+    const scan = await gdb.monitor("swdp_scan");
+    if (/fail/i.test(scan)) throw new Error("No target found on the SWD bus. Is the robot switched on?");
+    if (!/^\s*1\s/m.test(scan)) log.warn("Target 1 not listed by swdp_scan, trying to attach anyway…");
+    const identified = /STM32/i.test(scan);
+    log.info("Attaching to target 1…");
+    await gdb.attach(1);
+    return identified;
+  };
+
+  try {
+    if (await tryOnce()) return;
+    log.warn("The probe did not identify an STM32 but attached: continuing");
+    return;
+  } catch (e) {
+    log.warn(
+      `${errorMessage(e)}. The main processor does not answer normally (its firmware may have put it to sleep ` +
+        "or disabled the debug port): trying again with the processor held in reset…",
+    );
+  }
+  await gdb.monitor("connect_srst enable");
+  try {
+    await tryOnce();
+    log.ok("Attached with the processor held in reset");
+  } catch (e) {
+    throw new Error(
+      `${errorMessage(e)}. The main processor cannot be reached. Turn the robot off and on, choose another ` +
+        "selector position, then try again.",
+    );
+  } finally {
+    try {
+      await gdb.monitor("connect_srst disable");
+    } catch {
+      /* the attach state matters, not this setting */
+    }
+  }
+}
+
 async function program(image: FirmwareImage, log: Logger, progress: Progress, opt: Options) {
   if (!("serial" in navigator)) throw new Error("Web Serial is not available in this browser");
 
   log.info("Select the “GDB Server” port of the e-puck2 programmer…");
-  const port = await navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] });
+  const port = await withPortHint(
+    "Choose the <strong>GDB Server</strong> port: usually the <strong>first</strong> e-puck2 port in the list.",
+    () => navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] }),
+  );
   const gdb = new GdbClient(port);
   gdb.onConsole = (t) => t.split("\n").forEach((l) => l.trim() && log.dim("  " + l.replace(/\r/g, "")));
   if (opt.trace) gdb.onTrace = (t) => log.dim(t);
@@ -187,15 +238,7 @@ async function program(image: FirmwareImage, log: Logger, progress: Progress, op
     await gdb.handshake();
     log.info(`Connected to GDB server (packet size ${gdb.packetSize} bytes)`);
 
-    log.info("Scanning SWD bus (monitor swdp_scan)…");
-    const scan = await gdb.monitor("swdp_scan");
-    if (/fail/i.test(scan)) {
-      throw new Error("No target found on the SWD bus. Is the robot switched on?");
-    }
-    if (!/^\s*1\s/m.test(scan)) log.warn("Target 1 not listed by swdp_scan, trying to attach anyway…");
-
-    log.info("Attaching to target 1…");
-    await gdb.attach(1);
+    await scanAndAttach(gdb, log);
 
     let regions = await gdb.memoryMap();
     if (!regions || regions.length === 0) {

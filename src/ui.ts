@@ -152,3 +152,20 @@ export async function runExclusive(controls: HTMLElement[], fn: () => Promise<vo
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
+
+/**
+ * Shows a hint at the top of the page while the browser's port chooser is open (the chooser itself
+ * cannot be customised). The hint is static HTML written by this page.
+ */
+export async function withPortHint<T>(html: string, choose: () => Promise<T>): Promise<T> {
+  const hint = document.createElement("div");
+  hint.className = "port-hint";
+  hint.setAttribute("role", "status");
+  hint.innerHTML = html;
+  document.body.appendChild(hint);
+  try {
+    return await choose();
+  } finally {
+    hint.remove();
+  }
+}

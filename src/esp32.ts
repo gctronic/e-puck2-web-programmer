@@ -15,7 +15,7 @@ import {
   IEspLoaderTerminal,
   Transport,
 } from "esptool-js";
-import { RadioFirmware, downloadAll, loadManifest, versionText } from "./catalog";
+import { RadioFirmware, downloadAll, loadManifest, versionText, radioSummary } from "./catalog";
 import { formatSize, hex32 } from "./firmware";
 import { bindSourceSwitch, forceLocal, renderMeta, showListError } from "./sourceUi";
 import { md5 } from "./md5";
@@ -29,7 +29,7 @@ import legacyStub from "./stubs/esp32-legacy.json";
 
 /** Flashing tool. Only "rom" is offered (the #esp-tool select is commented out in index.html). */
 export type EspTool = "rom" | "legacy-stub" | "esp-web-flasher" | "tasmota";
-import { $, Logger, Progress, bindDropZone, errorMessage, escapeHtml, parseAddress, runExclusive, sleep } from "./ui";
+import { $, Logger, Progress, bindDropZone, errorMessage, escapeHtml, parseAddress, runExclusive, sleep, withPortHint } from "./ui";
 
 const PROGRAMMER_FILTER = { usbVendorId: 0x1d50, usbProductId: 0x6018 };
 const ROM_BAUD = 115200;
@@ -121,7 +121,13 @@ export function initEsp32() {
     const list = forHardware();
     fwSelect.disabled = !hardware();
     fwSelect.innerHTML = hardware()
-      ? list.map((e, i) => `<option>${escapeHtml(`${e.label} ${versionText(e)}`)}${i === 0 ? " — latest" : ""}</option>`).join("")
+      ? list
+          .map((e, i) => {
+            const radio = radioSummary(e.features);
+            const text = `${e.label} ${versionText(e)}${radio ? ` · ${radio}` : ""}`;
+            return `<option>${escapeHtml(text)}${i === 0 ? " — latest" : ""}</option>`;
+          })
+          .join("")
       : `<option>Choose the robot version first</option>`;
     showMeta();
   }
@@ -410,7 +416,10 @@ const PROGRAMMER_MODES: Record<string, string> = {
 async function selectEspMode(log: Logger) {
   if (!("serial" in navigator)) throw new Error("Web Serial is not available in this browser");
   log.info("Select the “GDB Server” port of the e-puck2 programmer (the first of the two ports)…");
-  const port = await navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] });
+  const port = await withPortHint(
+    "Choose the <strong>GDB Server</strong> port: usually the <strong>first</strong> e-puck2 port in the list.",
+    () => navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] }),
+  );
   const gdb = new GdbClient(port);
   await gdb.open();
   try {
@@ -681,7 +690,10 @@ async function flash(
   );
 
   log.info("Select the “Serial Monitor” port of the e-puck2 programmer…");
-  const port = await navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] });
+  const port = await withPortHint(
+    "Choose the <strong>Serial Monitor</strong> port: usually the <strong>second</strong> e-puck2 port in the list.",
+    () => navigator.serial.requestPort({ filters: [PROGRAMMER_FILTER] }),
+  );
   const transport = new Transport(port, false);
 
   // While the parts are written, esptool-js per-part messages are summarised by this page
