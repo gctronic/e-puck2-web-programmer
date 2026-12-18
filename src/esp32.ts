@@ -480,6 +480,7 @@ async function runLegacyStub(loader: ESPLoader) {
 }
 
 const UART0_CLKDIV = 0x3ff40014;
+const BLOCK_TIMEOUT = 10000;
 const ESP_CHANGE_BAUDRATE = 0x0f;
 
 /**
@@ -544,9 +545,10 @@ async function connectLoader(
       if (!/Failed to connect/i.test(errorMessage(e))) throw e;
       if (i >= CONNECT_TRIES) {
         throw new Error(
-          "The ESP32 does not answer. Click “Switch the programmer to ESP32 mode” (under “If programming fails”), " +
-            "then try again. If it still does not answer, turn the robot off, unplug the USB cable, turn the robot " +
-            "on and plug the cable back in.",
+          "The ESP32 does not answer. Try, in this order, then click Program ESP32 again:\n" +
+            "  1. check that you selected the Serial Monitor port (usually the second e-puck2 port);\n" +
+            "  2. turn the robot off, unplug the USB cable, turn the robot on and plug the cable back in;\n" +
+            "  3. click “Switch the programmer to ESP32 mode” (under “If programming fails”).",
         );
       }
       log.warn(`The ESP32 did not answer: closing and reopening the serial port (try ${i + 1} of ${CONNECT_TRIES})…`);
@@ -607,6 +609,10 @@ async function connectLoader(
     // The ROM accepts 1 KB flash blocks (esptool.py ESP32ROM.FLASH_WRITE_SIZE); esptool-js
     // always uses the stub size (16 KB), which the ROM rejects with status 1,5.
     loader.FLASH_WRITE_SIZE = 0x400;
+    // The ROM rejects a block it has already received (status 1,5). esptool-js resends a block when
+    // its answer comes late, and the late error is then read as the answer to the next command
+    // ("unsupported command error"): send each block once; a failed part is written again whole.
+    loader.WRITE_BLOCK_ATTEMPTS = 1;
     // The ROM answers SPI_FLASH_MD5 with 32 ASCII hex characters (the stub with 16 raw bytes);
     // esptool-js hex-encodes both, so decode the ROM form back, like esptool.py does.
     const md5sum = loader.flashMd5sum.bind(loader);
@@ -643,6 +649,45 @@ async function connectLoader(
   const size = `${sizeBytes / (1024 * 1024)}MB` as FlashSizeValues;
   log.dim(`Flash size: ${sizeBytes / (1024 * 1024)} MB`);
   return size;
+}
+
+/**
+ * Erases the whole flash with the ROM loader (no flasher stub).
+ *
+ * The ROM has no "erase flash" command, but FLASH_BEGIN erases the region it is given before the data
+ * is sent (esptool.py --no-stub relies on the same), so a FLASH_BEGIN for the whole chip from address 0
+ * erases everything; the image parts are then written with their own FLASH_DEFL_BEGIN. Needed e.g.
+ * when the MicroPython file system left by another firmware is corrupted.
+ */
+async function eraseFlashRom(loader: ESPLoader, flashSize: FlashSizeValues, log: Logger, progress: Progress) {
+  const m = /^(\d+)MB$/.exec(flashSize);
+  if (!m) {
+    log.warn("Flash size unknown: the entire flash cannot be erased, only the image areas are erased");
+    return;
+  }
+  const mb = parseInt(m[1], 10);
+  log.info(`Erasing the entire flash (${mb} MB)…`);
+  const t0 = performance.now();
+  const tick = window.setInterval(
+    () => progress.set(`Erasing the flash (${Math.round((performance.now() - t0) / 1000)} s)`, 0),
+    1000,
+  );
+  progress.set("Erasing the flash", 0);
+  try {
+    // FLASH_BEGIN as esptool.py sends it to the ESP32 ROM: erase size, number of blocks, block size, offset.
+    // ESPLoader.flashBegin() adds a fifth word (encrypted flag of the newer chips) that the ESP32 ROM
+    // rejects with status 1,5. Timeout from esptool: 30 s per MB.
+    const size = mb * 1024 * 1024;
+    const pkt = new Uint8Array(16);
+    const dv = new DataView(pkt.buffer);
+    [size, Math.ceil(size / loader.FLASH_WRITE_SIZE), loader.FLASH_WRITE_SIZE, 0].forEach((v, i) =>
+      dv.setUint32(i * 4, v, true),
+    );
+    await loader.checkCommand("erase the entire flash", loader.ESP_FLASH_BEGIN, pkt, undefined, undefined, mb * 30000);
+  } finally {
+    clearInterval(tick);
+  }
+  log.ok(`Flash erased in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
 
 async function flash(
@@ -727,17 +772,19 @@ async function flash(
   // is acknowledged makes the ROM loader receive a corrupted block (status 1,5) after a while.
   // A short pause after each block avoids it (with the serial trace on, the trace itself slowed
   // the host down enough).
-  if (opt.blockPause > 0) {
+  // Each block also waits at least 10 s for its answer (esptool-js: 3 s): a slow host (e.g. a busy
+  // page) must not take a late answer for a lost block.
+  {
     const pause = opt.blockPause;
     const deflBlock = loader.flashDeflBlock.bind(loader);
     const plainBlock = loader.flashBlock.bind(loader);
     loader.flashDeflBlock = async (data: Uint8Array, seq: number, timeout: number) => {
-      await deflBlock(data, seq, timeout);
-      await sleep(pause);
+      await deflBlock(data, seq, Math.max(timeout, BLOCK_TIMEOUT));
+      if (pause > 0) await sleep(pause);
     };
     loader.flashBlock = async (data: Uint8Array, seq: number, timeout: number) => {
-      await plainBlock(data, seq, timeout);
-      await sleep(pause);
+      await plainBlock(data, seq, Math.max(timeout, BLOCK_TIMEOUT));
+      if (pause > 0) await sleep(pause);
     };
   }
 
@@ -757,7 +804,7 @@ async function flash(
         progress.set("Erasing", 0);
         await loader.eraseFlash();
       } else {
-        log.warn("Erasing the entire flash needs the flasher stub: skipped, only the image areas are erased");
+        await eraseFlashRom(loader, flashSize, log, progress);
       }
     }
 

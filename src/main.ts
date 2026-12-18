@@ -1,4 +1,5 @@
 import "./style.css";
+import { Logger } from "./ui";
 import { initEsp32 } from "./esp32";
 import { initF407 } from "./f407";
 import { initF413 } from "./f413";
@@ -63,7 +64,7 @@ function initCopyButtons() {
   for (const btn of document.querySelectorAll<HTMLButtonElement>(".btn-copy")) {
     const log = btn.closest(".col-output")!.querySelector<HTMLElement>(".log")!;
     btn.addEventListener("click", async () => {
-      const text = log.textContent ?? "";
+      const text = Logger.fullText(log);
       let ok = false;
       try {
         await navigator.clipboard.writeText(text);

@@ -10,15 +10,44 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export type LogLevel = "info" | "ok" | "warn" | "error" | "dim";
 
-/** Log console bound to a container element. */
+const loggers = new WeakMap<HTMLElement, Logger>();
+
+/** Lines kept on the page; older ones are dropped from the page but kept for "Copy". */
+const MAX_LOG_LINES = 2000;
+
+/**
+ * Log console bound to a container element.
+ *
+ * Lines are added to the page in batches (at most every 50 ms) and only the last MAX_LOG_LINES are
+ * shown: with the serial trace on, a log of 100 000+ lines updated line by line slowed the page down
+ * so much that the ESP32 answers were read too late. The whole text stays available to fullText().
+ */
 export class Logger {
   private partial: HTMLSpanElement | null = null;
+  private pending = document.createDocumentFragment();
+  private timer: number | null = null;
+  private chunks: string[] = [];
+  private hidden = 0;
+  private notice: HTMLSpanElement | null = null;
 
-  constructor(private el: HTMLElement) {}
+  constructor(private el: HTMLElement) {
+    loggers.set(el, this);
+  }
+
+  /** Whole log text of a log element, including the lines no longer shown. */
+  static fullText(el: HTMLElement): string {
+    return loggers.get(el)?.chunks.join("") ?? el.textContent ?? "";
+  }
 
   clear() {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    this.pending = document.createDocumentFragment();
     this.el.textContent = "";
     this.partial = null;
+    this.chunks = [];
+    this.hidden = 0;
+    this.notice = null;
   }
 
   /** Append text without terminating the line (used for esptool progress dots). */
@@ -26,22 +55,25 @@ export class Logger {
     if (!this.partial) {
       this.partial = document.createElement("span");
       this.partial.className = `log-${level}`;
-      this.el.appendChild(this.partial);
+      this.pending.appendChild(this.partial);
     }
     this.partial.textContent += text;
-    this.scroll();
+    this.chunks.push(text);
+    this.schedule();
   }
 
   line(text: string, level: LogLevel = "info") {
     if (this.partial) {
-      this.el.appendChild(document.createTextNode("\n"));
+      this.partial.textContent += "\n";
+      this.chunks.push("\n");
       this.partial = null;
     }
     const span = document.createElement("span");
     span.className = `log-${level}`;
     span.textContent = text + "\n";
-    this.el.appendChild(span);
-    this.scroll();
+    this.pending.appendChild(span);
+    this.chunks.push(text + "\n");
+    this.schedule();
   }
 
   info = (t: string) => this.line(t, "info");
@@ -50,7 +82,29 @@ export class Logger {
   error = (t: string) => this.line(t, "error");
   dim = (t: string) => this.line(t, "dim");
 
-  private scroll() {
+  private schedule() {
+    if (this.timer === null) this.timer = window.setTimeout(() => this.flush(), 50);
+  }
+
+  private flush() {
+    this.timer = null;
+    this.el.appendChild(this.pending);
+    this.pending = document.createDocumentFragment();
+    const extra = this.el.childElementCount - (this.notice ? 1 : 0) - MAX_LOG_LINES;
+    if (extra > 0) {
+      if (!this.notice) {
+        this.notice = document.createElement("span");
+        this.notice.className = "log-dim";
+        this.el.prepend(this.notice);
+      }
+      for (let i = 0; i < extra; i++) {
+        const first = this.notice.nextElementSibling;
+        if (!first || first === this.partial) break;
+        first.remove();
+        this.hidden++;
+      }
+      this.notice.textContent = `… ${this.hidden} earlier lines not shown (“Copy” copies the whole log)\n`;
+    }
     this.el.scrollTop = this.el.scrollHeight;
   }
 }

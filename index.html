@@ -276,8 +276,7 @@
             <ul>
               <li id="esp-mode-help">If the ESP32 never answers, the programmer may be set to another mode: its second
                 port is then not connected to the ESP32. The programmer keeps its mode even when switched off, e.g. after
-                using Aseba over USB, and <strong>after a programmer firmware update</strong> the mode must be switched
-                once.
+                using Aseba over USB or after changing the programmer firmware.
                 <span class="mode-switch">
                   <button class="btn btn-secondary btn-esp-mode">Switch the programmer to ESP32 mode</button>
                   <span>then select the <strong>GDB Server</strong> port, the first of the two e-puck2 ports (lower
@@ -412,13 +411,6 @@
 
           <button class="btn btn-primary btn-program" disabled>Program the programmer</button>
 
-          <div class="callout callout-warn after-update" role="status" hidden>
-            <p><strong>Next: switch the programmer to ESP32 mode.</strong> A programmer update can change how the
-              mode of the robot's second USB port is read, and the ESP32 then cannot be programmed. Do it once now,
-              with the robot connected normally (unplug and plug it back if it is still in DFU mode).</p>
-            <button class="btn btn-secondary btn-goto-esp-mode">Go to “Switch the programmer to ESP32 mode”</button>
-          </div>
-
           <details class="help">
             <summary>Driver setup (first time only)</summary>
             <p><strong>Windows:</strong> WebUSB needs the <em>WinUSB</em> driver for the DFU bootloader. With the
@@ -466,19 +458,6 @@
           <em>Attempt to remove the driver for this device</em>, then unplug and plug the robot again.</p>
       </details>
     </main>
-
-    <dialog class="dialog" id="esp-mode-dialog" aria-labelledby="esp-mode-dialog-title">
-      <form method="dialog">
-        <h2 id="esp-mode-dialog-title">Programmer updated</h2>
-        <p>Switch the programmer to ESP32 mode (ESP32 tab), otherwise the ESP32 may not answer.</p>
-        <p class="dialog-hint">Do it with the robot connected normally: if it is still in DFU mode, unplug and plug
-          it back first.</p>
-        <div class="dialog-actions">
-          <button class="btn btn-secondary" value="later">Later</button>
-          <button class="btn btn-primary" value="ok" autofocus>OK</button>
-        </div>
-      </form>
-    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

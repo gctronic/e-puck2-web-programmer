@@ -4,9 +4,9 @@ Browser tool to program the three processors of the e-puck2 robot, one tab each:
 
 | Tab | Processor | Transport | Replaces |
 |---|---|---|---|
-| Main processor | STM32F407 | Web Serial → GDB server (Black Magic Probe) on the STM32F413 | `program_stm32f407.sh` (arm-none-eabi-gdb) |
-| Radio module | ESP32 | Web Serial → "Serial Monitor" port, [esptool-js](https://github.com/espressif/esptool-js) | `program_esp32.sh` (esptool.py) |
-| Programmer | STM32F413 (robot ID < 5400) / STM32L452 (ID ≥ 5400) | WebUSB → STM32 ROM DFU bootloader (DfuSe) | dfu-util / DfuSe / STM32CubeProgrammer |
+| Main processor | STM32F407 | Web Serial → GDB server (Black Magic Probe) on the STM32F413 | [e-puck2 wiki: main processor firmware update](https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update) |
+| Radio module | ESP32 | Web Serial → "Serial Monitor" port, [esptool-js](https://github.com/espressif/esptool-js) | [e-puck2 wiki: radio module firmware update](https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update_2) |
+| Programmer | STM32F413 (robot ID < 5400) / STM32L452 (ID ≥ 5400) | WebUSB → STM32 ROM DFU bootloader (DfuSe) | dfu-util / DfuSe / STM32CubeProgrammer ([e-puck2 wiki: programmer firmware update](https://www.gctronic.com/doc/index.php?title=e-puck2#Firmware_update_3)) |
 
 Requires a Chromium-based desktop browser (Chrome, Edge, Opera…) and the page served over
 `https://` or `http://localhost` (Web Serial and WebUSB are only available in secure contexts).
